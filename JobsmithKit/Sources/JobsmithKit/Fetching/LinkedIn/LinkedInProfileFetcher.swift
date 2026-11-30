@@ -60,6 +60,7 @@ public enum LinkedInProfileFetcher {
     /// problem. Throws `BadURLError`, `AuthwallError`, or a transport error.
     public static func fetchPublicProfile(_ input: String,
                                           cookie: String? = nil) async throws -> String {
+        guard LinkedInFeature.isBuildEnabled else { throw BadURLError() }
         guard let url = normalizeProfileURL(input) else { throw BadURLError() }
 
         var request = URLRequest(url: url, timeoutInterval: 30)

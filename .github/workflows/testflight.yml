@@ -10,6 +10,13 @@ on:
       build_number:
         description: "Build number (blank = 1000 + workflow run number)"
         required: false
+      store:
+        description: "App Store build: compile without any LinkedIn feature (JOBSMITH_NO_LINKEDIN)"
+        type: boolean
+        default: false
+      marketing_version:
+        description: "Marketing version, e.g. 1.0.0 (blank = keep project.yml's)"
+        required: false
 
 concurrency:
   group: testflight
@@ -51,9 +58,24 @@ jobs:
           TEAM_ID: ${{ secrets.TEAM_ID }}
           BUILD_INPUT: ${{ inputs.build_number }}
           RUN_NUMBER: ${{ github.run_number }}
+          STORE_INPUT: ${{ inputs.store }}
+          VERSION_INPUT: ${{ inputs.marketing_version }}
         run: |
           set -euo pipefail
           BUILD="${BUILD_INPUT:-$((1000 + RUN_NUMBER))}"
+          # Extra build settings. OTHER_SWIFT_FLAGS on the command line applies
+          # to every target, including the JobsmithKit package.
+          EXTRA=()
+          if [ "$STORE_INPUT" = "true" ]; then
+            echo "Store build: yes (JOBSMITH_NO_LINKEDIN)"
+            EXTRA+=('OTHER_SWIFT_FLAGS=$(inherited) -DJOBSMITH_NO_LINKEDIN')
+          else
+            echo "Store build: no"
+          fi
+          if [ -n "$VERSION_INPUT" ]; then
+            echo "Marketing version: $VERSION_INPUT"
+            EXTRA+=("MARKETING_VERSION=$VERSION_INPUT")
+          fi
           for v in ASC_ISSUER_ID TEAM_ID; do
             [ -n "${!v}" ] || { echo "Missing repo secret $v"; exit 1; }
           done
@@ -85,6 +107,7 @@ jobs:
             -archivePath build/JobsmithStandalone.xcarchive \
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CURRENT_PROJECT_VERSION="$BUILD" \
+            ${EXTRA[@]+"${EXTRA[@]}"} \
             "${AUTH[@]}"
           xcodebuild -exportArchive \
             -archivePath build/JobsmithStandalone.xcarchive \

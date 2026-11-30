@@ -1,0 +1,152 @@
+name: App Store
+
+# Manual only. Three tasks, run in this order:
+#   screenshots  Run StoreScreenshotsTests on the 6.9" iPhone simulator with the
+#                App Store flag (no LinkedIn) and upload the PNGs as an artifact.
+#                Review them, then commit them to fastlane/screenshots/en-US/.
+#   metadata     Push the listing text (fastlane/metadata) and the committed
+#                screenshots to the App Store version. Submits nothing.
+#   submit       Same as metadata, then attach `build_number` and submit the
+#                version for App Review. It releases automatically on approval.
+# Reads the same App Store Connect API key secrets as testflight.yml.
+# A PR that touches this file or the screenshot test runs only the screenshots
+# task (no secrets), so changes to either are checked before they merge.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/appstore.yml
+      - UITests/StoreScreenshotsTests.swift
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "What to run"
+        type: choice
+        options: [screenshots, metadata, submit]
+        default: screenshots
+      app_version:
+        description: "App Store version (must match the build's marketing version)"
+        required: true
+        default: "1.0"
+      build_number:
+        description: "Build to submit (submit only; an App Store build from testflight.yml with store=true)"
+        required: false
+
+concurrency:
+  group: appstore-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  screenshots:
+    name: Capture screenshots
+    if: github.event_name == 'pull_request' || inputs.task == 'screenshots'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install xcodegen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Select the newest Xcode
+        run: |
+          NEWEST=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$NEWEST"
+          xcodebuild -version
+      # App Store Connect needs the 6.9" class (iPhone Pro Max, 1320x2868).
+      - name: Boot a 6.9-inch simulator
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries | sort_by(.key)[] | select(.key | test("iOS"))
+             | .value[] | select(.name | test("Pro Max$"))] | last | .udid')
+          [ -n "$UDID" ] && [ "$UDID" != "null" ] || { echo "No Pro Max simulator"; exit 1; }
+          xcrun simctl list devices | grep "$UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" \
+            --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 \
+            --batteryState charged --batteryLevel 100
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+      - name: Run the screenshot test (App Store flag on)
+        run: |
+          set -o pipefail
+          xcodebuild test -scheme JobsmithStandalone \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -only-testing:JobsmithStandaloneUITests/StoreScreenshotsTests \
+            -resultBundlePath build/shots.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            'OTHER_SWIFT_FLAGS=$(inherited) -DJOBSMITH_NO_LINKEDIN' | xcpretty
+      - name: Export the screenshots
+        run: |
+          set -euo pipefail
+          xcrun xcresulttool export attachments \
+            --path build/shots.xcresult --output-path build/attachments
+          mkdir -p build/screenshots
+          jq -r '.[].attachments[] | "\(.exportedFileName)\t\(.suggestedHumanReadableName)"' \
+            build/attachments/manifest.json |
+          while IFS=$'\t' read -r file name; do
+            base="${name%%_*}"; base="${base%.png}"
+            cp "build/attachments/$file" "build/screenshots/$base.png"
+          done
+          ls -l build/screenshots
+          for f in build/screenshots/*.png; do sips -g pixelWidth -g pixelHeight "$f"; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-store-screenshots
+          path: build/screenshots/
+
+  listing:
+    name: Upload listing${{ inputs.task == 'submit' && ' and submit for review' || '' }}
+    if: github.event_name == 'workflow_dispatch' && inputs.task != 'screenshots'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install fastlane
+        run: sudo gem install fastlane --no-document && fastlane --version
+      - name: Write the API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          for v in ASC_KEY_P8 ASC_KEY_ID ASC_ISSUER_ID; do
+            [ -n "${!v}" ] || { echo "Missing repo secret $v"; exit 1; }
+          done
+          umask 077
+          jq -n --arg id "$ASC_KEY_ID" --arg iss "$ASC_ISSUER_ID" --arg key "$ASC_KEY_P8" \
+            '{key_id: $id, issuer_id: $iss, key: $key, in_house: false}' \
+            > "$RUNNER_TEMP/asc_key.json"
+      - name: Run deliver
+        env:
+          TASK: ${{ inputs.task }}
+          APP_VERSION: ${{ inputs.app_version }}
+          BUILD: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          ARGS=(--api_key_path "$RUNNER_TEMP/asc_key.json"
+                --app_identifier com.thedevro.jobsmith.standalone
+                --platform ios
+                --app_version "$APP_VERSION"
+                --metadata_path fastlane/metadata
+                --skip_binary_upload true
+                --automatic_release true
+                --force true
+                --run_precheck_before_submit false
+                --precheck_include_in_app_purchases false)
+          if ls fastlane/screenshots/en-US/*.png >/dev/null 2>&1; then
+            ARGS+=(--screenshots_path fastlane/screenshots --overwrite_screenshots true)
+          else
+            echo "No committed screenshots: skipping them"
+            ARGS+=(--skip_screenshots true)
+          fi
+          if [ "$TASK" = submit ]; then
+            [ -n "$BUILD" ] || { echo "submit needs build_number"; exit 1; }
+            ARGS+=(--build_number "$BUILD" --submit_for_review true
+                   --submission_information '{"add_id_info_uses_idfa": false}')
+          fi
+          fastlane deliver "${ARGS[@]}"
+      - name: Remove the API key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc_key.json"

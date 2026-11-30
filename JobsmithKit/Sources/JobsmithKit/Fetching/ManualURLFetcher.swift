@@ -14,12 +14,14 @@ public struct ManualURLFetcher: Sendable {
         case invalidURL
         case httpStatus(Int)
         case noTitle
+        case linkedInUnsupported
 
         public var errorDescription: String? {
             switch self {
             case .invalidURL: return "URL must be an http(s) link"
             case .httpStatus(let code): return "URL returned HTTP \(code)"
             case .noTitle: return "Could not extract a job title from that URL"
+            case .linkedInUnsupported: return "LinkedIn links aren't supported in this version."
             }
         }
     }
@@ -33,6 +35,11 @@ public struct ManualURLFetcher: Sendable {
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
               let host = url.host, !host.isEmpty
         else { throw FetchError.invalidURL }
+
+        // A store build has no LinkedIn features: don't fetch its pages either.
+        if !LinkedInFeature.isBuildEnabled, Self.isLinkedInHost(host) {
+            throw FetchError.linkedInUnsupported
+        }
 
         var job: NormalizedJob
         if host.lowercased().contains("greenhouse.io"),
@@ -48,6 +55,13 @@ public struct ManualURLFetcher: Sendable {
         job.externalId = GenericJobParser.manualExternalID(for: trimmed)
         if job.url.isEmpty { job.url = trimmed }
         return job
+    }
+
+    /// linkedin.com and its lnkd.in short links.
+    static func isLinkedInHost(_ host: String) -> Bool {
+        let h = host.lowercased()
+        return h == "linkedin.com" || h.hasSuffix(".linkedin.com")
+            || h == "lnkd.in" || h.hasSuffix(".lnkd.in")
     }
 
     /// Match boards.greenhouse.io and job-boards.greenhouse.io URLs.

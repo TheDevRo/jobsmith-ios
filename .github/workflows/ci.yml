@@ -65,3 +65,56 @@ jobs:
           xcodebuild -scheme JobsmithStandalone \
             -destination "platform=iOS Simulator,name=$DEST" \
             build CODE_SIGNING_ALLOWED=NO | xcpretty
+
+  # The App Store variant: built with JOBSMITH_NO_LINKEDIN, which removes every
+  # LinkedIn feature. The flag has to reach the JobsmithKit package as well as
+  # the app targets, so prove it rather than assume it.
+  store:
+    name: Store build (no LinkedIn)
+    runs-on: macos-15
+    env:
+      STORE_FLAGS: OTHER_SWIFT_FLAGS=$(inherited) -DJOBSMITH_NO_LINKEDIN
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install xcodegen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Select the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          NEWEST=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$NEWEST"
+          xcodebuild -version
+      - name: Build the app without LinkedIn
+        run: |
+          set -o pipefail
+          echo "Store build: yes"
+          DEST=$(xcrun simctl list devices available \
+            | grep -m1 -o 'iPhone [0-9]\+' || echo 'iPhone 16')
+          xcodebuild -scheme JobsmithStandalone \
+            -destination "platform=iOS Simulator,name=$DEST" \
+            build CODE_SIGNING_ALLOWED=NO "$STORE_FLAGS" \
+            | tee "$RUNNER_TEMP/store-build.log" | xcpretty
+          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/store-build.log"
+          echo "BUILD SUCCEEDED (store flags)"
+      - name: Flag reached the JobsmithKit compile
+        run: |
+          # swiftc command lines for the JobsmithKit module must carry the flag.
+          N=$(grep -F -- '-module-name JobsmithKit ' "$RUNNER_TEMP/store-build.log" \
+            | grep -c -- '-DJOBSMITH_NO_LINKEDIN' || true)
+          echo "JobsmithKit compile lines with -DJOBSMITH_NO_LINKEDIN: $N"
+          [ "$N" -gt 0 ]
+      - name: Flag test passes with the flag set
+        run: |
+          set -o pipefail
+          DEST=$(xcrun simctl list devices available \
+            | grep -m1 -o 'iPhone [0-9]\+' || echo 'iPhone 16')
+          xcodebuild -scheme JobsmithKit \
+            -destination "platform=iOS Simulator,name=$DEST" \
+            -only-testing:JobsmithKitTests/StoreBuildFlagTests \
+            test CODE_SIGNING_ALLOWED=NO "$STORE_FLAGS" \
+            | tee "$RUNNER_TEMP/store-test.log" | xcpretty
+          grep -q "Test Case.*testBuildFlagReachesKit.*passed" "$RUNNER_TEMP/store-test.log"
+          grep -q "Test Case.*testLinkedInURLIsRejectedOnlyWhenFeatureIsOff.*passed" "$RUNNER_TEMP/store-test.log"
+          echo "Store flag tests passed"

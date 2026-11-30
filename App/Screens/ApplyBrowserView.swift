@@ -50,6 +50,7 @@ struct ApplyBrowserView: View {
 
     /// The stored `li_at` session cookie, or nil if the user hasn't signed in.
     private var storedLinkedInCookie: String? {
+        guard LinkedInFeature.isBuildEnabled else { return nil }
         let cookie = model.config.apiKeys.linkedInCookie
         return cookie.isEmpty ? nil : cookie
     }
@@ -57,6 +58,7 @@ struct ApplyBrowserView: View {
     /// The stored `JSESSIONID`, or nil. Needed (in addition to `li_at`) for
     /// LinkedIn's authenticated actions like Easy Apply — see `APIKeys`.
     private var storedLinkedInJSessionId: String? {
+        guard LinkedInFeature.isBuildEnabled else { return nil }
         let cookie = model.config.apiKeys.linkedInJSessionId
         return cookie.isEmpty ? nil : cookie
     }
@@ -83,7 +85,8 @@ struct ApplyBrowserView: View {
     /// button silently 401s. LinkedIn bouncing the loaded posting to its
     /// authwall also counts: it means the stored session (if any) is stale.
     private var needsLinkedInSignIn: Bool {
-        isLinkedIn && (storedLinkedInCookie == nil || storedLinkedInJSessionId == nil
+        LinkedInFeature.isBuildEnabled
+            && isLinkedIn && (storedLinkedInCookie == nil || storedLinkedInJSessionId == nil
                        || controller.hitAuthwall)
     }
 
@@ -120,7 +123,8 @@ struct ApplyBrowserView: View {
             guard !didStart, let url = jobURL else { return }
             didStart = true
             controller.start(url: url,
-                             cookies: isLinkedIn ? storedLinkedInCookies : [])
+                             cookies: LinkedInFeature.isBuildEnabled && isLinkedIn
+                                 ? storedLinkedInCookies : [])
             showStatus("Load the form, then tap Autofill. \(fillsWith)", autoHideAfter: 6)
         }
         .onDisappear {
@@ -284,6 +288,7 @@ struct ApplyBrowserView: View {
     /// brand-new session — making sign-in appear to do nothing. The extra
     /// cookies live only in the browser's own jar, never in the Keychain.
     private func handleLinkedInSignIn(_ result: LinkedInSignInResult) {
+        guard LinkedInFeature.isBuildEnabled else { return }
         guard let cookie = result.liAt, !cookie.isEmpty else { return }
         model.saveConfig {
             $0.apiKeys.linkedInCookie = cookie
@@ -1053,7 +1058,7 @@ final class ApplyWebController: NSObject, ObservableObject, WKUIDelegate, WKNavi
         // /authwall signup page — replacing a posting the user was already
         // reading. Cancel that hop and keep the rendered page; the sign-in
         // banner (via hitAuthwall) is the sanctioned way behind the wall.
-        if renderedLinkedInJobPage,
+        if LinkedInFeature.isBuildEnabled, renderedLinkedInJobPage,
            url.host?.lowercased().hasSuffix("linkedin.com") == true,
            url.path.hasPrefix("/authwall") {
             NSLog("[Apply] cancelled authwall bounce (posting already rendered)")
@@ -1121,7 +1126,7 @@ final class ApplyWebController: NSObject, ObservableObject, WKUIDelegate, WKNavi
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         NSLog("[Apply] didFinish → %@ (child: %d)",
               webView.url?.absoluteString ?? "nil", webView !== self.webView ? 1 : 0)
-        if let url = webView.url,
+        if LinkedInFeature.isBuildEnabled, let url = webView.url,
            url.host?.lowercased().hasSuffix("linkedin.com") == true,
            url.path.hasPrefix("/jobs/") {
             renderedLinkedInJobPage = true
@@ -1224,7 +1229,8 @@ final class ApplyWebController: NSObject, ObservableObject, WKUIDelegate, WKNavi
         // referer, its bot check hides the (fully served) posting and bounces
         // to the signup wall; a search referer renders it like a Google hit.
         // Signed-in sessions are unaffected.
-        if url.host?.lowercased().hasSuffix("linkedin.com") == true {
+        if LinkedInFeature.isBuildEnabled,
+           url.host?.lowercased().hasSuffix("linkedin.com") == true {
             request.setValue("https://www.google.com/", forHTTPHeaderField: "Referer")
         }
         webView.load(request)

@@ -76,7 +76,7 @@ jobs:
             -only-testing:JobsmithStandaloneUITests/StoreScreenshotsTests \
             -resultBundlePath build/shots.xcresult \
             CODE_SIGNING_ALLOWED=NO \
-            'OTHER_SWIFT_FLAGS=$(inherited) -DJOBSMITH_NO_LINKEDIN' | xcpretty
+            'OTHER_SWIFT_FLAGS=$(inherited) -DJOBSMITH_NO_LINKEDIN -DJOBSMITH_APP_STORE' | xcpretty
       - name: Export the screenshots
         run: |
           set -euo pipefail

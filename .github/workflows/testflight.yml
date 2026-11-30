@@ -68,7 +68,7 @@ jobs:
           EXTRA=()
           if [ "$STORE_INPUT" = "true" ]; then
             echo "Store build: yes (JOBSMITH_NO_LINKEDIN)"
-            EXTRA+=('OTHER_SWIFT_FLAGS=$(inherited) -DJOBSMITH_NO_LINKEDIN')
+            EXTRA+=('OTHER_SWIFT_FLAGS=$(inherited) -DJOBSMITH_NO_LINKEDIN -DJOBSMITH_APP_STORE')
           else
             echo "Store build: no"
           fi

@@ -73,7 +73,7 @@ jobs:
     name: Store build (no LinkedIn)
     runs-on: macos-15
     env:
-      STORE_FLAGS: OTHER_SWIFT_FLAGS=$(inherited) -DJOBSMITH_NO_LINKEDIN
+      STORE_FLAGS: OTHER_SWIFT_FLAGS=$(inherited) -DJOBSMITH_NO_LINKEDIN -DJOBSMITH_APP_STORE
     steps:
       - uses: actions/checkout@v7
       - name: Install xcodegen
@@ -105,6 +105,10 @@ jobs:
             | grep -c -- '-DJOBSMITH_NO_LINKEDIN' || true)
           echo "JobsmithKit compile lines with -DJOBSMITH_NO_LINKEDIN: $N"
           [ "$N" -gt 0 ]
+          M=$(grep -F -- '-module-name JobsmithKit ' "$RUNNER_TEMP/store-build.log" \
+            | grep -c -- '-DJOBSMITH_APP_STORE' || true)
+          echo "JobsmithKit compile lines with -DJOBSMITH_APP_STORE: $M"
+          [ "$M" -gt 0 ]
       - name: Flag test passes with the flag set
         run: |
           set -o pipefail
@@ -117,4 +121,8 @@ jobs:
             | tee "$RUNNER_TEMP/store-test.log" | xcpretty
           grep -q "Test Case.*testBuildFlagReachesKit.*passed" "$RUNNER_TEMP/store-test.log"
           grep -q "Test Case.*testLinkedInURLIsRejectedOnlyWhenFeatureIsOff.*passed" "$RUNNER_TEMP/store-test.log"
+          grep -q "Test Case.*testAppStoreFlagReachesKit.*passed" "$RUNNER_TEMP/store-test.log"
+          grep -q "Test Case.*testFabricatedDirectiveFollowsBuildFlag.*passed" "$RUNNER_TEMP/store-test.log"
+          grep -q "Test Case.*testClampLogicIndependentOfFlag.*passed" "$RUNNER_TEMP/store-test.log"
+          grep -q "Test Case.*testSyncedFabricatedValueIsNotRewritten.*passed" "$RUNNER_TEMP/store-test.log"
           echo "Store flag tests passed"

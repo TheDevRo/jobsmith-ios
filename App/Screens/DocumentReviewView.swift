@@ -233,7 +233,7 @@ struct AIEditSheet: View {
                 }
                 Section {
                     Picker("Honesty", selection: $honesty) {
-                        ForEach(HonestyConfig.Level.allCases, id: \.self) {
+                        ForEach(HonestyConfig.Level.offered, id: \.self) {
                             Text($0.rawValue.capitalized).tag($0)
                         }
                     }
@@ -283,7 +283,7 @@ struct AIEditSheet: View {
             }
         }
         .onAppear {
-            honesty = model.config.honesty.level
+            honesty = model.config.honesty.level.effective
             tier = model.config.honesty.aiEditTier
             reloadFacts()
         }

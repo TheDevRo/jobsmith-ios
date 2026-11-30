@@ -38,7 +38,7 @@ public enum TailoringService {
                                     honestyLevel: HonestyConfig.Level? = nil,
                                     matchReportJSON: String? = nil,
                                     appFacts: [String] = []) async throws -> String {
-        let level = honestyLevel ?? config.honesty.level
+        let level = (honestyLevel ?? config.honesty.level).effective
         let selected = await selectResumeExperiences(
             profile.experience, job: job,
             maxEntries: config.honesty.maxResumeExperienceEntries,
@@ -67,7 +67,7 @@ public enum TailoringService {
                                    engine: AIEngine,
                                    honestyLevel: HonestyConfig.Level? = nil,
                                    appFacts: [String] = []) async throws -> String {
-        let level = honestyLevel ?? config.honesty.level
+        let level = (honestyLevel ?? config.honesty.level).effective
         let selected = await selectResumeExperiences(
             profile.experience, job: job,
             maxEntries: config.honesty.maxResumeExperienceEntries,
@@ -98,7 +98,7 @@ public enum TailoringService {
                                     tier: ModelTier? = nil,
                                     honestyLevel: HonestyConfig.Level? = nil,
                                     appFacts: [String] = []) async throws -> String {
-        let level = honestyLevel ?? config.honesty.level
+        let level = (honestyLevel ?? config.honesty.level).effective
         let selected = await selectResumeExperiences(
             profile.experience, job: job,
             maxEntries: config.honesty.maxResumeExperienceEntries,
@@ -129,7 +129,7 @@ public enum TailoringService {
                                          tier: ModelTier? = nil,
                                          honestyLevel: HonestyConfig.Level? = nil,
                                          appFacts: [String] = []) async throws -> String {
-        let level = honestyLevel ?? config.honesty.level
+        let level = (honestyLevel ?? config.honesty.level).effective
         let selected = await selectResumeExperiences(
             profile.experience, job: job,
             maxEntries: config.honesty.maxResumeExperienceEntries,
@@ -188,7 +188,7 @@ public enum TailoringService {
             coverLetterChanges: coverLetterChanges,
             generatedAt: ISO8601DateFormatter().string(from: Date()),
             warning: nil)
-        if honestyLevel == .fabricated {
+        if honestyLevel.effective == .fabricated {
             log.warning = "This application contains fabricated content. Review before interviews."
         }
         return log

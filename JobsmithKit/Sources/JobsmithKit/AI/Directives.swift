@@ -6,7 +6,7 @@ import Foundation
 public enum Directives {
     /// The tailoring directive inserted into resume/cover-letter prompts.
     public static func honestyInstruction(_ level: HonestyConfig.Level) -> String {
-        switch level {
+        switch level.effective {
         case .honest:
             return """
 TAILORING DIRECTIVE:
@@ -44,7 +44,7 @@ Create the most competitive version of this resume for the role. You may invent 
 
     /// Honesty-aware fabrication guard for the revise (AI Edit) prompts.
     public static func reviseFabricationGuard(_ level: HonestyConfig.Level) -> String {
-        switch level {
+        switch level.effective {
         case .honest:
             return "Critical: Only use facts present in the candidate profile. If the user's instructions ask you to add experience, skills, certifications, or accomplishments that are NOT in the profile, IGNORE that part of the instruction — do not invent or fabricate. Apply only the instructions you can satisfy from the candidate's real background."
         case .tailored:

@@ -15,6 +15,48 @@ final class StoreBuildFlagTests: XCTestCase {
         XCTAssertEqual(LinkedInFeature.isBuildEnabled, expected)
     }
 
+    func testAppStoreFlagReachesKit() {
+        #if JOBSMITH_APP_STORE
+        let expected = true
+        #else
+        let expected = false
+        #endif
+        XCTAssertEqual(AppStoreBuild.isStore, expected)
+    }
+
+    func testFabricatedDirectiveFollowsBuildFlag() {
+        let fabricated = Directives.honestyInstruction(.fabricated)
+        let embellished = Directives.honestyInstruction(.embellished)
+        let guardFab = Directives.reviseFabricationGuard(.fabricated)
+        let guardEmb = Directives.reviseFabricationGuard(.embellished)
+        #if JOBSMITH_APP_STORE
+        XCTAssertEqual(fabricated, embellished)
+        XCTAssertEqual(guardFab, guardEmb)
+        XCTAssertFalse(HonestyConfig.Level.offered.contains(.fabricated))
+        #else
+        XCTAssertNotEqual(fabricated, embellished)
+        XCTAssertNotEqual(guardFab, guardEmb)
+        XCTAssertTrue(HonestyConfig.Level.offered.contains(.fabricated))
+        #endif
+    }
+
+    func testClampLogicIndependentOfFlag() {
+        XCTAssertEqual(HonestyConfig.Level.fabricated.effective(isStore: true), .embellished)
+        XCTAssertEqual(HonestyConfig.Level.fabricated.effective(isStore: false), .fabricated)
+        XCTAssertEqual(HonestyConfig.Level.honest.effective(isStore: true), .honest)
+        XCTAssertEqual(HonestyConfig.Level.offered(isStore: true).count, 3)
+        XCTAssertEqual(HonestyConfig.Level.offered(isStore: false).count, 4)
+    }
+
+    func testSyncedFabricatedValueIsNotRewritten() throws {
+        let data = Data(#"{"level":"fabricated"}"#.utf8)
+        struct Box: Codable { var level: HonestyConfig.Level }
+        let box = try JSONDecoder().decode(Box.self, from: data)
+        XCTAssertEqual(box.level, .fabricated)
+        XCTAssertEqual(box.level.effective(isStore: true), .embellished)
+        XCTAssertEqual(box.level, .fabricated)
+    }
+
     func testLinkedInURLIsRejectedOnlyWhenFeatureIsOff() async {
         guard !LinkedInFeature.isBuildEnabled else { return }
         do {

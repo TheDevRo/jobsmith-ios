@@ -55,7 +55,7 @@ struct SettingsView: View {
                 } header: {
                     Eyebrow(text: "Documents")
                 } footer: {
-                    Text("Résumés and cover letters are generated in your chosen format and share one visual style, so a recruiter opening both sees a matched set. Every style stays single-column real text, so all of them parse cleanly through an ATS. Limiting work history keeps only the roles most relevant to each job (pinned roles are always included). Honesty controls how much latitude the AI takes when tailoring — from reorder-only to invented experience. Fabricated is at your own risk.")
+                    Text("Résumés and cover letters are generated in your chosen format and share one visual style, so a recruiter opening both sees a matched set. Every style stays single-column real text, so all of them parse cleanly through an ATS. Limiting work history keeps only the roles most relevant to each job (pinned roles are always included). Honesty controls how much latitude the AI takes when tailoring — \(honestyFooter)")
                 }
 
                 Section {
@@ -168,12 +168,19 @@ struct SettingsView: View {
         }
     }
 
+    private var honestyFooter: String {
+        if AppStoreBuild.isStore {
+            return "from reorder-only to expanding on your real experience."
+        }
+        return "from reorder-only to invented experience. Fabricated is at your own risk."
+    }
+
     private var honestyPicker: some View {
         Picker(selection: Binding(
-            get: { model.config.honesty.level },
+            get: { model.config.honesty.level.effective },
             set: { level in model.saveConfig { $0.honesty.level = level } }
         )) {
-            ForEach(HonestyConfig.Level.allCases, id: \.self) { level in
+            ForEach(HonestyConfig.Level.offered, id: \.self) { level in
                 Text(level.rawValue.capitalized).tag(level)
             }
         } label: {

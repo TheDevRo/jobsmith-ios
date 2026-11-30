@@ -184,7 +184,8 @@ struct ResumeImportStep: View {
         case resume = "Resume"
     }
 
-    @State private var kind: ImportKind = .linkedin
+    @State private var kind: ImportKind = LinkedInFeature.isBuildEnabled
+        ? .linkedin : .resume
     @State private var showFilePicker = false
     @State private var showLinkedInSignIn = false
     @State private var pastedText = ""
@@ -208,14 +209,17 @@ struct ResumeImportStep: View {
             .padding(.horizontal, 20)
             .padding(.top, 12)
 
-            Picker("Source", selection: $kind) {
-                ForEach(ImportKind.allCases, id: \.self) { kind in
-                    Text(kind.rawValue).tag(kind)
+            // A store build (no LinkedIn) has only the resume import, so no picker.
+            if LinkedInFeature.isBuildEnabled {
+                Picker("Source", selection: $kind) {
+                    ForEach(ImportKind.allCases, id: \.self) { kind in
+                        Text(kind.rawValue).tag(kind)
+                    }
                 }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 20)
+                .disabled(parsing)
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 20)
-            .disabled(parsing)
 
             if kind == .resume {
                 Button {
@@ -317,6 +321,7 @@ struct ResumeImportStep: View {
         }
         .sheet(isPresented: $showLinkedInSignIn) {
             LinkedInSignInSheet { result in
+                guard LinkedInFeature.isBuildEnabled else { return }
                 if let cookie = result.liAt, !cookie.isEmpty {
                     model.saveConfig {
                         $0.apiKeys.linkedInCookie = cookie
@@ -347,6 +352,7 @@ struct ResumeImportStep: View {
     }
 
     private func importFromLink() async {
+        guard LinkedInFeature.isBuildEnabled else { return }
         parsing = true
         defer { parsing = false }
         errorMessage = nil

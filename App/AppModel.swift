@@ -85,6 +85,9 @@ final class AppModel {
         #if DEBUG
         if CommandLine.arguments.contains("-SeedDemoData") {
             seedDemoData()
+            if CommandLine.arguments.contains("-StoreScreenshotData") {
+                seedStoreScreenshotData()
+            }
         }
         #endif
         configLoad = Task {
@@ -172,6 +175,136 @@ final class AppModel {
                 jobId: applied.id, resume: "RESUME", coverLetter: "COVER",
                 honestyLevel: "honest", stylePreset: "ledger") {
                 try? applicationStore.updateStatus(id: application.id, status: "applied")
+            }
+        }
+    }
+
+    /// App Store screenshots only (-StoreScreenshotData, on top of
+    /// -SeedDemoData): swaps the two demo jobs for a realistic spread of
+    /// fictional postings on real boards, already scored, one shortlisted pair
+    /// and one applied. Postings only — the profile stays empty.
+    private func seedStoreScreenshotData() {
+        try? database.writer.write {
+            try $0.execute(sql: "DELETE FROM jobs")
+        }
+        func posting(_ source: String, _ id: String, _ title: String, _ company: String,
+                     _ location: String, _ description: String, _ posted: String,
+                     salary: (Int, Int)? = nil, remote: Bool = false) -> NormalizedJob {
+            NormalizedJob(source: source, externalId: id, title: title, company: company,
+                          location: location, url: "https://example.com/jobs/\(id)",
+                          description: description,
+                          salaryMin: salary?.0, salaryMax: salary?.1,
+                          salaryPeriod: salary == nil ? nil : "annual",
+                          datePosted: posted, isRemote: remote)
+        }
+        let jobs = [
+            posting("greenhouse", "store-1", "Senior Product Designer", "Fieldnote Software",
+                    "Remote (US)",
+                    "Fieldnote makes note-taking tools for field researchers. You will own the design "
+                    + "of our mobile capture experience from first sketch to shipped feature, working "
+                    + "closely with two engineers and a product manager. We care about offline-first "
+                    + "behavior, accessibility, and small details that make the app feel fast. You "
+                    + "should be comfortable running your own research sessions and presenting "
+                    + "tradeoffs to the team.",
+                    "2026-11-27", salary: (135000, 165000), remote: true),
+            posting("ashby", "store-2", "Data Analyst", "Tidewater Analytics",
+                    "Portland, OR",
+                    "Tidewater helps coastal utilities forecast demand. As a data analyst you will "
+                    + "build dashboards, write SQL against our warehouse, and turn messy sensor "
+                    + "readings into clear weekly summaries for customers. The team is small, so "
+                    + "you will talk to customers directly and shape which metrics we track next. "
+                    + "Experience with dbt and a BI tool is helpful.",
+                    "2026-11-26", salary: (88000, 110000)),
+            posting("workable", "store-3", "Operations Coordinator", "Copperline Logistics",
+                    "Phoenix, AZ",
+                    "Copperline moves freight across the Southwest. The operations coordinator "
+                    + "keeps shipments on schedule: tracking loads, talking with drivers and "
+                    + "dispatch, and resolving delays before customers notice. You will work a "
+                    + "rotating schedule in a busy office with a friendly team. Prior experience in "
+                    + "logistics or customer service is a plus; we will train on our systems.",
+                    "2026-11-27", salary: (52000, 64000)),
+            posting("recruitee", "store-4", "Registered Nurse, Telehealth", "Larkspur Health",
+                    "Remote (CO)",
+                    "Larkspur Health runs virtual clinics for rural communities. As a telehealth "
+                    + "nurse you will triage patient calls, coordinate follow-up care with "
+                    + "providers, and teach patients to use our app and home monitoring kits. "
+                    + "Colorado RN license required. Flexible weekday shifts, with paid training "
+                    + "and a lightweight on-call rotation.",
+                    "2026-11-25", salary: (78000, 94000), remote: true),
+            posting("arbeitnow", "store-5", "Frontend Engineer", "Brightwater Energy",
+                    "Berlin, Germany",
+                    "Brightwater builds software for community solar projects. You will work on "
+                    + "our customer portal in TypeScript and React, helping households see what "
+                    + "their panels produce and what they save. We value clean, tested code, "
+                    + "design-minded engineers, and a calm pace. Relocation help is available and "
+                    + "the team works in English.",
+                    "2026-11-24"),
+            posting("greenhouse", "store-6", "Member Services Lead", "Summit Ridge Credit Union",
+                    "Boise, ID",
+                    "Lead a team of six member service representatives at our downtown branch, "
+                    + "coaching them through complex requests and handling escalations with care. "
+                    + "You will also help improve our onboarding for new members and report "
+                    + "monthly on satisfaction and response times.",
+                    "2026-11-23", salary: (62000, 74000)),
+            posting("ashby", "store-7", "Technical Writer", "Fieldnote Software",
+                    "Remote (US)",
+                    "Write and maintain the help center, release notes, and API reference for "
+                    + "Fieldnote. You will interview engineers, test features yourself, and keep "
+                    + "docs accurate as the product changes.",
+                    "2026-11-22", salary: (90000, 112000), remote: true),
+            posting("workable", "store-8", "Warehouse Supervisor", "Copperline Logistics",
+                    "Tucson, AZ",
+                    "Supervise the day shift at our Tucson cross-dock: scheduling a team of "
+                    + "twenty, keeping safety audits current, and hitting daily throughput targets.",
+                    "2026-11-20", salary: (58000, 70000)),
+        ]
+        _ = try? jobStore.upsert(jobs)
+
+        let reasons: [String: (Double, String)] = [
+            "store-1": (88, "Title and level match your search. Remote, with a posted salary range."),
+            "store-2": (81, "Analytics role in your target field; SQL and dashboards are named up front."),
+            "store-3": (64, "Entry-level coordination role; pay is below the middle of your range."),
+            "store-4": (72, "Remote nursing role; a state license is required."),
+            "store-5": (58, "Strong frontend match, but the role is onsite in Berlin."),
+            "store-6": (77, "Leadership role with a clear scope and a posted salary."),
+            "store-7": (84, "Documentation role with a remote option and a posted salary range."),
+            "store-8": (61, "Supervisory role; onsite and shift-based."),
+        ]
+        let all = (try? jobStore.jobs()) ?? []
+        for job in all {
+            guard let (score, why) = reasons[job.externalId] else { continue }
+            try? jobStore.setScore(jobId: job.id, score: score, reasoning: why,
+                                   matchReport: "{\"scored_by\":\"apple_intelligence\"}")
+        }
+        func jobId(_ ext: String) -> String? { all.first { $0.externalId == ext }?.id }
+        for ext in ["store-1", "store-7"] {
+            if let id = jobId(ext) { try? jobStore.setTriage("shortlisted", jobId: id) }
+        }
+        if let id = jobId("store-6") {
+            try? jobStore.setTriage("shortlisted", jobId: id)
+            try? jobStore.setStatus("applied", jobId: id)
+            if let application = try? applicationStore.createOrReplace(
+                jobId: id, resume: "", coverLetter: "",
+                honestyLevel: "honest", stylePreset: "ledger") {
+                try? applicationStore.updateStatus(id: application.id, status: "applied")
+            }
+        }
+
+        // Spread the activity timestamps over the last few days.
+        try? database.writer.write { try $0.execute(sql: "DELETE FROM activity_log") }
+        let entries: [(String, String, String, TimeInterval)] = [
+            ("fetch", "Fetched 8 new jobs from Greenhouse, Ashby and Workable", "", 3 * 86_400),
+            ("score", "Scored 8 jobs", "", 2 * 86_400 + 3_600),
+            ("shortlist", "Shortlisted Senior Product Designer at Fieldnote Software", "store-1", 2 * 86_400),
+            ("shortlist", "Shortlisted Technical Writer at Fieldnote Software", "store-7", 86_400 + 7_200),
+            ("apply", "Applied to Member Services Lead at Summit Ridge Credit Union", "store-6", 5 * 3_600),
+        ]
+        for (action, details, ext, age) in entries {
+            activityStore.log(action, details, jobId: jobId(ext))
+            let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-age))
+            try? database.writer.write {
+                try $0.execute(sql: "UPDATE activity_log SET timestamp = ? WHERE details = ?",
+                               arguments: [stamp, details])
             }
         }
     }

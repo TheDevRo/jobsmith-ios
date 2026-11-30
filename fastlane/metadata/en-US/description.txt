@@ -1,0 +1,32 @@
+Jobsmith is a job search assistant that runs on your iPhone. It finds openings, scores them against your background, writes a tailored résumé and cover letter for the jobs you pick, and helps you fill in application forms.
+
+There is no Jobsmith account and no Jobsmith server. Your profile, résumés and saved jobs stay on your device.
+
+FIND JOBS
+• Search Greenhouse, Ashby, Workable, Recruitee and Arbeitnow, plus Adzuna and USAJobs with your own free API keys.
+• Turn on remote-job boards such as Remotive, Himalayas and Jobicy.
+• Share a posting from Safari, or paste a link, to add it.
+• Background searches can notify you about new matches.
+
+TRIAGE FAST
+• Swipe right to shortlist, left to pass.
+• Fit scores show how well each job matches your experience, and why.
+
+TAILOR AND APPLY
+• Get a résumé and cover letter written for each posting. You choose how closely the writing sticks to your actual experience.
+• Refine drafts with AI Edit and preview the documents before you send them.
+• The built-in Apply browser opens the application page and fills in fields from your profile.
+
+YOUR AI, YOUR CHOICE
+• Use Apple Intelligence on supported iPhones, so your text never leaves the device.
+• Or connect any OpenAI-compatible AI server: one you run at home, or a cloud provider you pick.
+• Quick match and Local match score jobs with small on-device models.
+
+TRACK EVERYTHING
+• A pipeline for the jobs you shortlist and apply to, plus activity stats.
+• Optional sync with the Jobsmith desktop app through a folder you choose, such as one in iCloud Drive.
+
+PRIVATE BY DESIGN
+No analytics, no ads, no tracking. The developer collects nothing about you.
+
+Apple Intelligence requires a compatible iPhone with Apple Intelligence turned on.

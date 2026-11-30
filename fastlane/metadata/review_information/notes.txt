@@ -1,0 +1,11 @@
+Jobsmith has no login and no account, so no demo account is needed.
+
+The app needs an AI model to score jobs and write documents. No server is required: on an iPhone with Apple Intelligence turned on (iPhone 15 Pro or newer), choose Apple Intelligence during setup ("How should Jobsmith think?"), or later in Settings > AI connection, for every task. Connecting an OpenAI-compatible AI server is optional and bring-your-own.
+
+Suggested test path:
+1. Tap Set up. Import any résumé file (PDF, DOCX or TXT) or enter a short profile, then choose Apple Intelligence.
+2. Optionally tap Download now to fetch the Quick match and Local match scoring models (hosted on the developer's public GitHub releases).
+3. Tap Start scouting, then Fetch jobs in the Inbox. Jobs come from public job board APIs such as Greenhouse and Arbeitnow.
+4. Swipe right to shortlist a job. In Pipeline, open it, tap Score, then Tailor to generate a résumé and cover letter.
+
+The app contains no ads, analytics, tracking or in-app purchases.

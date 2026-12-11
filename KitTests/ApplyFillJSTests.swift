@@ -97,7 +97,8 @@ final class ApplyFillJSTests: XCTestCase {
     private func waitForLoad() async throws {
         // readyState is already "complete" on the initial blank document, so
         // wait for a fixture element to prove loadHTMLString has committed.
-        for _ in 0..<100 {
+        // 30 s: a cold CI simulator's first WebContent launch can exceed 5 s.
+        for _ in 0..<600 {
             let loaded = (try? await webView.evaluateJavaScript(
                 "!!(document.getElementById('name')) && document.readyState === 'complete'"))
                 as? Bool ?? false
